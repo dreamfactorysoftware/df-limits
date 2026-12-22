@@ -9,6 +9,7 @@ use DreamFactory\Core\Limit\Resources\System\LimitCache;
 use DreamFactory\Core\Utility\ResponseFactory;
 use DreamFactory\Core\Exceptions\TooManyRequestsException;
 use DreamFactory\Core\Utility\Session;
+use DreamFactory\Core\Statistics\StatContext;
 
 use Auth;
 use Carbon\Carbon;
@@ -208,6 +209,7 @@ class EvaluateLimits
         }
 
         if (!empty($overLimit)) {
+            static::markLimitStop();
 
             $response = ResponseFactory::sendException(
                 new TooManyRequestsException('API limit(s) exceeded. ', null, null, $overLimit)
@@ -221,6 +223,21 @@ class EvaluateLimits
         }
 
         return $next($request);
+    }
+
+    /**
+     * Request statistics (request statistics for administrators and licence reports): this request was stopped by
+     * a limit. No-op when the installed df-core has no request statistics.
+     */
+    protected static function markLimitStop()
+    {
+        if (!class_exists(StatContext::class)) {
+            return;
+        }
+        try {
+            StatContext::stop('limit');
+        } catch (\Throwable $e) {
+        }
     }
 
     /**
